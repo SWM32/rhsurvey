@@ -1,0 +1,56 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: rh_survey_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pg_spatial_data:/var/lib/postgresql/data
+    networks:
+      - survey_net
+
+  backend:
+    build: ./Form-back
+    container_name: form-back-app
+    restart: always
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${POSTGRES_DB}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=${SPRING_JPA_HIBERNATE_DDL_AUTO:-update}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    depends_on:
+      - db
+    networks:
+      - survey_net
+
+  frontend:
+    build:
+      context: ./Form-front/form-front
+      args:
+        - VITE_MAP_API_KEY=${VITE_MAP_API_KEY}
+        - VITE_BACKEND_URL=${VITE_BACKEND_URL}
+    container_name: form-front-app
+    restart: always
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - backend
+    networks:
+      - survey_net
+
+volumes:
+  pg_spatial_data:
+
+networks:
+  survey_net:
+    driver: bridge
